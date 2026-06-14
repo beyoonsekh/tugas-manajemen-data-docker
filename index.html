@@ -1,0 +1,153 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Superindo Retail & Inventory Analytics</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+</head>
+<body>
+    <div class="dashboard-wrapper">
+        <nav class="sidebar">
+            <div class="logo"><i class="fas fa-filter"></i></div>
+            <ul class="nav-links">
+                <li><i class="fas fa-home"></i></li>
+                <li class="active"><i class="fas fa-tachometer-alt"></i></li>
+                <li><i class="fas fa-boxes"></i></li>
+                <li><i class="fas fa-shopping-bag"></i></li>
+                <li class="bottom-icon"><i class="fas fa-lightbulb"></i></li>
+            </ul>
+        </nav>
+
+        <main class="content">
+            <header class="header">
+                <h2>RETAIL COMMAND CENTER</h2>
+                <div class="company-brand">
+                    <i class="fas fa-globe"></i>
+                    <span>Superindo Data 365<br><small>YOUR PARTNER IN RETAIL</small></span>
+                </div>
+            </header>
+
+            <section class="kpi-grid">
+                <div class="kpi-card"><div class="kpi-icon" style="background:#D9534F;"><i class="fas fa-receipt"></i></div><h3>{{ kpi_receipt }}</h3><span>Receipt</span></div>
+                <div class="kpi-card"><div class="kpi-icon" style="background:#2ECC71;"><i class="fas fa-money-bill-wave"></i></div><h3>{{ kpi_sales }}</h3><span>Sales</span></div>
+                <div class="kpi-card"><div class="kpi-icon" style="background:#9B59B6;"><i class="fas fa-shopping-basket"></i></div><h3>{{ kpi_qty }}</h3><span>Quantity</span></div>
+                <div class="kpi-card"><div class="kpi-icon" style="background:#F1C40F;"><i class="fas fa-tags"></i></div><h3>{{ kpi_cost }}</h3><span>Cost</span></div>
+                <div class="kpi-card"><div class="kpi-icon" style="background:#1ABC9C;"><i class="fas fa-hand-holding-usd"></i></div><h3>{{ kpi_profit }}</h3><span>Profit</span></div>
+                <div class="kpi-card"><div class="kpi-icon" style="background:#27AE60;"><i class="fas fa-chart-line"></i></div><h3>{{ kpi_avg_sales }}</h3><span>Avg. Sales</span></div>
+            </section>
+
+            <section class="grid-two-columns">
+                <div class="chart-card">
+                    <div class="chart-header"><h4>Monthly Sales Trend</h4><span class="subtitle">COMPARE TO LAST YEAR</span></div>
+                    <div class="canvas-container"><canvas id="trendChart"></canvas></div>
+                </div>
+                <div class="chart-card">
+                    <div class="chart-header"><h4>Monthly Performance</h4><h4 style="color:#2ECC71;">Profit % 100.00%</h4></div>
+                    <div class="canvas-container"><canvas id="perfChart"></canvas></div>
+                </div>
+            </section>
+
+            <section class="grid-three-columns">
+                <div class="chart-card">
+                    <h4>Status Pemenuhan Stok (SKU)</h4>
+                    <div class="canvas-container"><canvas id="statusChart"></canvas></div>
+                </div>
+                <div class="chart-card" style="grid-column: span 2;">
+                    <h4>Target vs Aktual Stok Barang</h4>
+                    <div class="canvas-container"><canvas id="targetChart"></canvas></div>
+                </div>
+            </section>
+
+            <section class="grid-two-columns">
+                <div class="chart-card">
+                    <div class="chart-header"><h4>Traffic Jam Sibuk Pengunjung</h4><span class="subtitle">REAL-TIME TRANSACTION RATE</span></div>
+                    <div class="canvas-container"><canvas id="hoursChart"></canvas></div>
+                </div>
+                
+                <div class="chart-card" style="overflow-x: auto;">
+                    <h4>Peringatan Stok Kritis & Kosong</h4>
+                    <table class="data-table">
+                        <thead>
+                            <tr>
+                                <th>Nama Produk</th>
+                                <th>Target</th>
+                                <th>Aktual</th>
+                                <th>Status</th>
+                                <th>Supplier</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for item in critical_items %}
+                            <tr>
+                                <td style="font-weight: 500; color: #fff;">{{ item.Item }}</td>
+                                <td>{{ item.Target_Stok }}</td>
+                                <td>{{ item.Aktual_Stok }}</td>
+                                <td>
+                                    <span class="badge {% if item.Aktual_Stok == 0 %}badge-danger{% else %}badge-warning{% endif %}">
+                                        {{ item.Status }}
+                                    </span>
+                                </td>
+                                <td style="color: #7A8C9E; font-size: 13px;">{{ item.Supplier }}</td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </section>
+        </main>
+    </div>
+
+    <script>
+        Chart.defaults.color = '#7A8C9E';
+        const commonOptions = { responsive: true, maintainAspectRatio: false, plugins: { legend: { position: 'top', labels: { boxWidth: 10 } } }, scales: { x: { grid: { color: '#2A3B4C' } }, y: { grid: { color: '#2A3B4C' } } } };
+
+        // 1. Monthly Sales Trend
+        new Chart(document.getElementById('trendChart'), {
+            type: 'bar',
+            data: { labels: {{ months | tojson }}, datasets: [{ label: 'Current Year', data: {{ sales_current | tojson }}, backgroundColor: '#2ECC71' }, { label: 'Last Year', data: {{ sales_last | tojson }}, backgroundColor: '#1A523A' }] },
+            options: commonOptions
+        });
+
+        // 2. Monthly Performance
+        new Chart(document.getElementById('perfChart'), {
+            type: 'bar',
+            data: { labels: {{ months | tojson }}, datasets: [{ type: 'line', label: 'Profit', data: {{ profit_current | tojson }}, borderColor: '#3498DB', borderWidth: 3, tension: 0.4, fill: false }, { type: 'bar', label: 'Sales', data: {{ sales_current | tojson }}, backgroundColor: '#2ECC71' }] },
+            options: commonOptions
+        });
+
+        // 3. Status Pemenuhan Stok
+        new Chart(document.getElementById('statusChart'), {
+            type: 'doughnut',
+            data: { labels: {{ stock_status_labels | tojson }}, datasets: [{ data: {{ stock_status_data | tojson }}, backgroundColor: ['#2ECC71', '#F1C40F', '#E74C3C'], borderWidth: 0 }] },
+            options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { position: 'bottom' } }, cutout: '65%' }
+        });
+
+        // 4. Target vs Aktual Stok
+        new Chart(document.getElementById('targetChart'), {
+            type: 'bar',
+            data: { labels: {{ inv_items | tojson }}, datasets: [{ label: 'Aktual Tersedia', data: {{ inv_aktual | tojson }}, backgroundColor: '#3498DB', borderRadius: 4 }, { label: 'Target Stok', data: {{ inv_target | tojson }}, backgroundColor: '#4A5B6C', borderRadius: 4 }] },
+            options: commonOptions
+        });
+
+        // 5. BARU: Jam Sibuk Pengunjung (Line Chart)
+        new Chart(document.getElementById('hoursChart'), {
+            type: 'line',
+            data: {
+                labels: {{ hours_labels | tojson }},
+                datasets: [{
+                    label: 'Jumlah Transaksi / Jam',
+                    data: {{ hourly_transactions | tojson }},
+                    borderColor: '#9B59B6',
+                    backgroundColor: 'rgba(155, 89, 182, 0.1)',
+                    borderWidth: 3,
+                    tension: 0.4,
+                    fill: true
+                }]
+            },
+            options: commonOptions
+        });
+    </script>
+</body>
+</html>
